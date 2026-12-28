@@ -1,7 +1,7 @@
 import pytest
 
-from localsubs.models import Cue
-from localsubs.srt import timestamp, to_srt, write_srt
+from subtitler.models import Cue
+from subtitler.srt import timestamp, to_srt, write_srt
 
 
 @pytest.mark.parametrize(

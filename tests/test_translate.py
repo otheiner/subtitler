@@ -7,12 +7,12 @@ import urllib.error
 
 import pytest
 
-from localsubs import cli, providers, translate as module
-from localsubs.errors import UserError
-from localsubs.models import Cue
-from localsubs.providers import PRESETS, Provider, choose_provider, load_settings
-from localsubs.srt import read_srt, write_srt
-from localsubs.translate import parse_answer, translate
+from subtitler import cli, providers, translate as module
+from subtitler.errors import UserError
+from subtitler.models import Cue
+from subtitler.providers import PRESETS, Provider, choose_provider, load_settings
+from subtitler.srt import read_srt, write_srt
+from subtitler.translate import parse_answer, translate
 
 
 def cues(count):
@@ -20,7 +20,7 @@ def cues(count):
 
 
 def small(**changes):
-    return Provider("test", "http://test", "m", batch_size=5, **{"reads_whole_film": False, **changes})
+    return Provider(**{"name": "test", "base_url": "http://test", "model": "m", "batch_size": 5, "reads_whole_film": False, **changes})
 
 
 @pytest.fixture
@@ -68,7 +68,8 @@ def test_continues_after_failure(model, tmp_path):
     model.fail_at = 3
     with pytest.raises(UserError):
         translate(cues(15), "cs", "en", small(), tmp_path / "p")
-    result = translate(cues(15), "cs", "en", small(), tmp_path / "p")
+    other = small(model="other")  # for example after a daily limit
+    result = translate(cues(15), "cs", "en", other, tmp_path / "p")
     assert len(model.questions) == 4  # two batches were kept
     assert result[0].text == "line 1" and result[14].text == "line 15"
 
@@ -90,6 +91,31 @@ def test_copied_lines_are_asked_again_then_flagged(monkeypatch, tmp_path):
     result = translate(cues(3), "cs", "en", small(), tmp_path / "p")
     assert len(questions) == 3
     assert [c.notes for c in result] == [[], ["not translated"], []]
+
+
+def test_correcting_accepts_unchanged_lines(model, monkeypatch, tmp_path):
+    systems = []
+
+    def correct(provider, system, user):
+        systems.append(system)
+        return "1| věta 1\n2| Věta dvě.\n3| věta 3"
+
+    monkeypatch.setattr(module, "ask", correct)
+    result = translate(cues(3), "cs", "cs", small(), tmp_path / "p")
+    assert [c.text for c in result] == ["věta 1", "Věta dvě.", "věta 3"]
+    assert not any(c.notes for c in result)
+    assert len(systems) == 1 and "correct film subtitles in Czech" in systems[0]
+
+
+def test_correct_an_srt_file_keeps_the_original(model, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(cli, "choose_provider", lambda *a: small())
+    source = tmp_path / "film.cs.srt"
+    write_srt(cues(3), source)
+    before = source.read_bytes()
+    assert cli.main([str(source), "--lang", "cs", "--translate", "cs"]) == 0
+    assert source.read_bytes() == before
+    assert read_srt(tmp_path / "film.corrected.cs.srt")[0].text == "line 1"
+    assert "corrected instead of translated" in capsys.readouterr().err
 
 
 def test_single_word_may_stay_the_same(monkeypatch, tmp_path):
@@ -164,6 +190,17 @@ def test_busy_service_is_retried_and_key_is_hidden(monkeypatch, capsys):
         providers.ask(small(key="SECRET"), "s", "u")
     assert "401" in str(error.value) and "SECRET" not in str(error.value)
     assert len(calls) == 3
+
+
+def test_daily_limit_is_not_retried(monkeypatch):
+    def open_(request, timeout):
+        body = b'{"message": "requests per day limit exceeded", "quotaId": "GenerateRequestsPerDay"}'
+        raise urllib.error.HTTPError("u", 429, "", {}, io.BytesIO(body))
+
+    monkeypatch.setattr(providers._opener, "open", open_)
+    monkeypatch.setattr(providers.time, "sleep", lambda s: pytest.fail("waited"))
+    with pytest.raises(UserError, match="daily limit"):
+        providers.ask(small(), "s", "u")
 
 
 def test_translate_an_srt_file(model, tmp_path, monkeypatch):

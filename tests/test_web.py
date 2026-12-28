@@ -6,11 +6,11 @@ import urllib.request
 
 import pytest
 
-from localsubs import web
-from localsubs.cli import parse_args
-from localsubs.errors import UserError
-from localsubs.models import Cue
-from localsubs.srt import write_srt
+from subtitler import web
+from subtitler.cli import parse_args
+from subtitler.errors import UserError
+from subtitler.models import Cue
+from subtitler.srt import write_srt
 
 
 @pytest.fixture
@@ -89,6 +89,14 @@ def test_key_is_never_sent_to_the_page(server, monkeypatch):
     assert gemini["has_key"] is True
 
 
+def test_second_start_finds_the_running_page(server):
+    assert web.already_running(server.server_port)
+    server_without_page = web.Server(0)
+    port = server_without_page.server_port
+    server_without_page.server_close()
+    assert not web.already_running(port)
+
+
 def test_list_folder(tmp_path):
     (tmp_path / "Filmy").mkdir()
     for name in ["b.MP4", "a.srt", "notes.txt", ".hidden.mp4"]:
@@ -132,6 +140,7 @@ def test_translation_job_from_start_to_download(server, tmp_path, monkeypatch):
     service.shutdown()
     service.server_close()
     assert status["state"] == "done", status["log"]
-    assert status["saved"] == [str((tmp_path / "Můj film.en.srt").resolve())]
+    path = str((tmp_path / "Můj film.en.srt").resolve())
+    assert status["saved"] == [{"label": "Translation (en)", "path": path}]
     assert status["progress"] == 1 and "@" not in status["log"]
     assert b"Good day." in call(server, "/api/download?number=0")[1]

@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>localsubs</title>
-<link rel="icon" href="data:,">
+<title>Subtitler</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'%3E%3Crect x='36' y='76' width='440' height='360' rx='56' fill='%231f5fbf'/%3E%3Cpath d='M212 150l110 66-110 66z' fill='%23fff'/%3E%3Crect x='96' y='326' width='320' height='26' rx='13' fill='%23fff'/%3E%3Crect x='156' y='370' width='200' height='26' rx='13' fill='%23fff'/%3E%3C/svg%3E">
 <style>
   :root {
     color-scheme: light dark;
@@ -58,12 +58,12 @@
 </head>
 <body>
 <main>
-  <h1>Create subtitles</h1>
-  <p class="muted">For your own video files, on this computer. Films and their audio are never uploaded.</p>
+  <h1>Subtitler</h1>
+  <p class="muted">Create subtitles for your own video files, on this computer. Films and their audio are never uploaded.</p>
 
   <form id="form">
     <section>
-      <label>Video, or an .srt file to translate
+      <label>Video, or an .srt file to translate or correct
         <span class="row">
           <input name="video" required placeholder="/path/to/film.mp4" autocomplete="off" spellcheck="false">
           <button type="button" id="browse">Browse…</button>
@@ -84,6 +84,9 @@
       <label>Translate to
         <select name="translate"><option value="">No translation</option></select>
       </label>
+      <p class="muted" id="same-language" role="status" hidden>This is the language of the film, so the text will be
+        corrected instead of translated. The model only sees text, not the sound: a correction can read well
+        and still be wrong. The original subtitles are kept.</p>
       <div class="fields" id="translation" style="margin: 0" hidden>
         <div class="pair">
           <label>Translate with <select name="provider"></select></label>
@@ -101,7 +104,8 @@
       <summary>More settings</summary>
       <div class="fields">
         <label>Save as
-          <input name="output" placeholder="Next to the video, for example film.cs.srt" autocomplete="off" spellcheck="false">
+          <input name="output" placeholder="Next to the video" autocomplete="off" spellcheck="false">
+          <span class="muted" id="output-note"></span>
         </label>
         <label class="speech">Audio track <input name="audio_track" type="number" min="1" value="1"></label>
         <label class="check speech"><input type="checkbox" name="no_vad">
@@ -160,9 +164,14 @@ const isSrt = () => /\.srt["']?\s*$/i.test(field.video.value);
 function update() {
   const translating = field.translate.value !== "";
   $("translation").hidden = !translating;
+  const correcting = translating && field.translate.value === field.lang.value;
+  $("same-language").hidden = !correcting;
+  $("output-note").textContent = translating && !isSrt()
+    ? "Name of the finished subtitles. The transcription is kept in a second file with “transcription” in its name."
+    : "Name of the finished subtitles.";
   for (const part of document.querySelectorAll(".speech")) part.hidden = isSrt();
   field.lang.options[1].disabled = isSrt();
-  $("start").textContent = isSrt() ? "Translate subtitles" : "Create subtitles";
+  $("start").textContent = isSrt() ? (correcting ? "Correct subtitles" : "Translate subtitles") : "Create subtitles";
   $("model-note").textContent = MODEL_NOTES[field.model.value] || "Smaller download, less accurate.";
 
   const provider = options.providers.find((p) => p.name === field.provider.value);
@@ -194,8 +203,8 @@ function show(job) {
   $("bar").hidden = !running;
   if (job.progress === null) $("bar").removeAttribute("value"); else $("bar").value = job.progress;
 
-  const links = job.saved.map((path, number) => {
-    const line = element("p", "Saved: ");
+  const links = job.saved.map(({label, path}, number) => {
+    const line = element("p", label + ": ");
     line.append(element("a", path, {href: "/api/download?number=" + number, title: "Download a copy"}));
     return line;
   });
@@ -213,7 +222,7 @@ async function poll() {
     show(job);
     if (job.state === "running") timer = setTimeout(poll, 1000);
   } catch {
-    $("step").textContent = "No connection. Is localsubs still running in the terminal?";
+    $("step").textContent = "No connection. Is Subtitler still running in the terminal?";
     timer = setTimeout(poll, 3000);
   }
 }

@@ -8,10 +8,12 @@ import wave
 import pytest
 from helpers import seg
 
-from localsubs.audio import extract_audio
-from localsubs.cli import main
-from localsubs.engine import Transcription
-from localsubs.errors import UserError
+from subtitler import cli, translate
+from subtitler.audio import extract_audio
+from subtitler.cli import main
+from subtitler.engine import Transcription, read_wav
+from subtitler.errors import UserError
+from subtitler.providers import Provider
 
 pytestmark = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="needs FFmpeg")
 
@@ -98,10 +100,48 @@ def test_auto_language_is_shown(video, capsys):
     assert (video.parent / "Můj film.en.srt").exists()
 
 
+def test_detected_language_equal_to_target_keeps_both_files(video, monkeypatch):
+    monkeypatch.setattr(cli, "choose_provider", lambda *a: Provider("test", "", "m", reads_whole_film=False))
+    monkeypatch.setattr(translate, "ask", lambda *a: "1| Hello, there.")
+    assert start(FakeEngine([seg("Hello their.")]), video, "--lang", "auto", "--translate", "en") == 0
+    assert "Hello their." in (video.parent / "Můj film.transcription.en.srt").read_text(encoding="utf-8")
+    assert "Hello, there." in (video.parent / "Můj film.corrected.en.srt").read_text(encoding="utf-8")
+
+
+@pytest.mark.parametrize(
+    "arguments, result, transcription",
+    [
+        ("film.mp4 --lang cs", None, "film.cs.srt"),
+        ("film.mp4 --lang cs -o my.srt", None, "my.srt"),
+        ("film.mp4 --lang cs --translate fr", "film.fr.srt", "film.transcription.cs.srt"),
+        ("film.mp4 --lang cs --translate cs", "film.corrected.cs.srt", "film.transcription.cs.srt"),
+        ("film.mp4 --lang cs --translate fr -o my.srt", "my.srt", "my.transcription.cs.srt"),
+        ("film.mp4 --lang cs --translate fr -o my.fr.srt", "my.fr.srt", "my.transcription.cs.srt"),
+        ("film.cs.srt --lang cs --translate fr", "film.fr.srt", None),
+        ("film.transcription.cs.srt --lang cs --translate fr", "film.fr.srt", None),
+        ("film.transcription.cs.srt --lang cs --translate cs", "film.corrected.cs.srt", None),
+    ],
+)
+def test_file_names(arguments, result, transcription):
+    args = cli.parse_args(arguments.split())
+    if result:
+        assert cli.translation_path(args, "cs").name == result
+    if transcription:
+        assert cli.transcription_path(args, "cs").name == transcription
+
+
 def test_missing_file_and_missing_track(tmp_path, video):
     assert start(FakeEngine([]), tmp_path / "none.mp4", "--lang", "cs") == 1
     with pytest.raises(UserError, match="no audio track number 2"):
         extract_audio(video, tmp_path / "a.wav", track=2)
+
+
+def test_read_wav(tmp_path):
+    path = tmp_path / "a.wav"
+    with wave.open(str(path), "wb") as file:
+        file.setparams((1, 2, 16000, 0, "NONE", ""))
+        file.writeframes(array.array("h", [0, 16384, -32768]).tobytes())
+    assert read_wav(path).tolist() == [0, 0.5, -1]
 
 
 def test_late_audio_keeps_its_place(tmp_path):

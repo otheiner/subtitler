@@ -4,6 +4,7 @@ It only collects settings: each job runs the command-line program as a separate 
 So both always behave the same, and stopping a job is the same as pressing Ctrl+C.
 """
 
+import http.client
 import json
 import os
 import shlex
@@ -11,6 +12,7 @@ import signal
 import subprocess
 import sys
 import threading
+import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -74,18 +76,20 @@ class Job:
     """One run of the command-line program."""
 
     def __init__(self, arguments: list[str]):
-        self.log = "$ " + shlex.join(["localsubs", *arguments]) + "\n\n"
+        self.log = "$ " + shlex.join(["subtitler", *arguments]) + "\n\n"
         self.step = "Starting..."
         self.progress: float | None = None
-        self.saved: list[Path] = []
+        self.saved: list[tuple[str, Path]] = []  # what it is, and where
         self.stopping = False
         self.process = subprocess.Popen(
-            [sys.executable, "-m", "localsubs", *arguments],
+            [sys.executable, "-m", "subtitler", *arguments],
             stdin=subprocess.DEVNULL,
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             encoding="utf-8",
             errors="replace",
+            # Windows can only send "stop" to a process that has its own group.
+            creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0,
             env={**os.environ, FOR_WEB_PAGE: "1", "PYTHONIOENCODING": "utf-8"},
         )
         self._reader = threading.Thread(target=self._read, daemon=True)
@@ -100,7 +104,7 @@ class Job:
                 continue
             data = json.loads(line[1:])
             if "saved" in data:
-                self.saved.append(Path(data["saved"]))
+                self.saved.append((data["label"], Path(data["saved"])))
             else:
                 self.step, self.progress = data["step"], data["progress"]
         self.process.wait()
@@ -113,7 +117,7 @@ class Job:
         self.stopping = True
         if self.process.poll() is None:
             if os.name == "nt":
-                self.process.terminate()  # finished lines are already saved
+                self.process.send_signal(signal.CTRL_BREAK_EVENT)
             else:
                 self.process.send_signal(signal.SIGINT)
 
@@ -129,7 +133,7 @@ class Job:
             "step": "Stopping..." if self.stopping else self.step,
             "progress": self.progress,
             "log": self.log,
-            "saved": [str(path) for path in self.saved],
+            "saved": [{"label": label, "path": str(path)} for label, path in self.saved],
         }
 
 
@@ -215,12 +219,12 @@ class Handler(BaseHTTPRequestHandler):
         elif url.path == "/api/files":
             self._send(200, list_folder(query.get("folder", "")))
         elif url.path == "/api/status":
-            self._send(200, job.status() if job else {"state": "none"})
+            self._send(200, {"app": "subtitler", **(job.status() if job else {"state": "none"})})
         elif url.path == "/api/download":
             number = int(query.get("number", ""))
             if not job or not 0 <= number < len(job.saved):  # only files this job wrote
                 raise UserError("There is no such file.")
-            path = job.saved[number]
+            _, path = job.saved[number]
             self._send(200, path.read_bytes(), "application/x-subrip", path.name)
         else:
             self._send(404, {"error": "Not found."})
@@ -262,13 +266,28 @@ class Handler(BaseHTTPRequestHandler):
         pass  # no line in the terminal for every request
 
 
+def already_running(port: int) -> bool:
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/api/status", timeout=2) as response:
+            return json.load(response).get("app") == "subtitler"
+    except (OSError, ValueError, AttributeError, http.client.HTTPException):
+        return False
+
+
 def serve(open_browser: bool = True) -> int:
     try:
         server = Server(PORT)
     except OSError:
-        server = Server(0)  # the usual port is taken: use any free one
+        if already_running(PORT):
+            print("Subtitler is already running. Opening its page.")
+            if open_browser:
+                webbrowser.open(f"http://127.0.0.1:{PORT}")
+            return 0
+        server = Server(0)  # another program uses the port: take any free one
+    if hasattr(signal, "SIGHUP"):  # closing the terminal window is the same as Ctrl+C
+        signal.signal(signal.SIGHUP, signal.default_int_handler)
     address = f"http://127.0.0.1:{server.server_port}"
-    print(f"localsubs is running at {address}\nPress Ctrl+C to quit.", flush=True)
+    print(f"Subtitler is running at {address}\nPress Ctrl+C to quit.", flush=True)
     if open_browser:
         webbrowser.open(address)
     try:

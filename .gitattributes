@@ -1,0 +1,4 @@
+# The start files only work with the line endings of their own system.
+*.sh      text eol=lf
+*.command text eol=lf
+*.bat     text eol=crlf

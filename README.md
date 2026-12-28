@@ -1,42 +1,67 @@
-# localsubs (working title)
+> _This is just a simple vibe coding experiment._
 
-Create subtitles for your own video files, offline. Video in, `.srt` out, with optional translation.
+# Subtitler
 
-Speech recognition runs on your own computer with [Whisper](https://github.com/openai/whisper).
-Your films and their audio are never uploaded. The internet is only used to download the speech
-model, once, and for translation **if you choose an online service**: the dialogue text is then
-sent to that service.
+Create subtitles for your own video files, on your own computer, with optional translation.
 
-## Install
+## Start
 
-You need [FFmpeg](https://ffmpeg.org) (on a Mac: `brew install ffmpeg`) and Python 3.10 or newer.
+1. Install [Python](https://www.python.org/downloads/) 3.10 or newer and [FFmpeg](https://ffmpeg.org/download.html).
+2. Download this project (**Code → Download ZIP**) and unpack it.
+3. Open the file for your system. The first start takes a few minutes.
 
-In the folder with this README:
+| System | File | How |
+|---|---|---|
+| Mac | `start-mac.command` | Double-click |
+| Windows | `start-windows.bat` | Double-click |
+| Linux | `start-linux.sh` | Right-click → Run as a Program |
+
+A page opens in your browser: choose a film, its language, and press **Create subtitles**.
+
+Films and their audio never leave your computer. If you translate with an online service, the
+dialogue text is sent to it.
+
+There is also a command line tool: `subtitler film.mp4 --lang cs`.
+
+<details>
+<summary><b>More details</b>: installation, translation, command line, limits</summary>
+
+### Installation
+
+FFmpeg and Python can be installed like this:
+
+| System | Command |
+|---|---|
+| Mac | `brew install ffmpeg`, and Python from [python.org](https://www.python.org/downloads/) |
+| Ubuntu, Debian | `sudo apt install python3-venv ffmpeg` |
+| Windows | `winget install Python.Python.3.12 Gyan.FFmpeg` |
+
+- **Mac:** if the start file is blocked, allow it in System Settings → Privacy & Security.
+- **Intel Mac:** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
+- **Windows:** the start file has not been tested yet.
+
+To install by hand, in the project folder:
 
 ```sh
 python3 -m venv .venv
 .venv/bin/pip install -e ".[dev]"
 ```
 
-On an **Intel Mac** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
+On Windows, write `python` instead of `python3`, and `.venv\Scripts\` instead of `.venv/bin/`, here and below.
 
-## Use the web page
+### The page
 
-```sh
-.venv/bin/localsubs
-```
+The page runs on your computer and can't be reached from other computers. Films are read where
+they are, not copied. Keep the window that opened with it while you work; close it to quit.
 
-This opens a page in your browser where you choose the film and all the settings below. The page
-runs on your computer and can't be reached from other computers. Your film is read where it is,
-not copied. Keep the terminal window open while you work, and press Ctrl+C there to quit.
-
-## Use the command line
+### Command line
 
 ```sh
-.venv/bin/localsubs film.mp4 --lang cs
+.venv/bin/subtitler                                         # opens the page
+.venv/bin/subtitler film.mp4 --lang cs                      # writes film.cs.srt
+.venv/bin/subtitler film.mp4 --lang cs --translate en       # writes film.en.srt
+.venv/bin/subtitler film.cs.srt --lang cs --translate en    # translates existing subtitles
 ```
-
-This writes `film.cs.srt` next to the video, where players find it.
 
 | Option | Meaning |
 |---|---|
@@ -44,36 +69,23 @@ This writes `film.cs.srt` next to the video, where players find it.
 | `--model small` | Another Whisper model. The default, `large-v3-turbo`, is a 1.5 GB download; `small` and `base` are smaller but less accurate. |
 | `--audio-track 2` | Use another audio track. |
 | `--no-vad` | Also transcribe parts where no speech was found. Can recover quiet lines, but gives more invented text. |
-| `-o file.srt` | Write somewhere else. |
+| `-o file.srt` | Name of the finished subtitles. |
 | `--force` | Replace an existing subtitle file. |
 | `--restart` | Ignore saved progress. |
+| `--translate en` | Also write subtitles in this language. |
+| `--provider`, `--translate-model` | Who translates, see below. |
+| `--about "..."` | What the film is about, and names. Improves translation. |
 
-No GPU is needed. On a 2019 Intel MacBook Pro, 10 minutes of film took about 2 minutes with the
-default model; older computers can be much slower. You can stop with Ctrl+C: progress is kept in a
-`.partial.jsonl` file next to the subtitles, and the same command continues from there.
+When translating a video, the transcription in the original language is kept in a separate file,
+`film.transcription.cs.srt`. You can correct it and translate it again without transcribing.
 
-Whisper sometimes invents text over music or silence. Obvious cases are removed, doubtful lines
-are kept, and both are listed at the end so that you can check them.
+You can stop with Ctrl+C. Progress is kept in a `.partial` file next to the subtitles, and the same
+command continues from there. If a translation was interrupted, translate the `.srt` file to continue.
 
-## What to expect
+### Translation
 
-Clear speech comes out well. Mumbled or noisy dialogue does not: expect wrong words, some sentences
-split in odd places, and mistakes that are not on the list of doubtful lines. Read through the
-result before you rely on it.
-
-## Translate
-
-```sh
-.venv/bin/localsubs film.mp4 --lang cs --translate en      # writes film.cs.srt and film.en.srt
-.venv/bin/localsubs film.cs.srt --lang cs --translate en   # translates existing subtitles
-```
-
-The second form lets you correct the original subtitles first, which gives a better translation.
-Timings are copied, never sent to the model. If translation is interrupted, for example by a free
-tier's limit, run the second form again and it continues.
-
-Choose who translates in a file called `.env` in the folder where you run the command
-(copy `.env.example`), or with `--provider` and `--translate-model`:
+Copy `.env.example` to `.env` and choose who translates. You can also choose on the page, or with
+`--provider` and `--translate-model`.
 
 | Provider | Key | Where the dialogue text goes |
 |---|---|---|
@@ -83,13 +95,26 @@ Choose who translates in a file called `.env` in the folder where you run the co
 | `openrouter` | some models are free | OpenRouter and the company running the chosen model |
 | `custom` | depends | The address you set in `CUSTOM_BASE_URL` |
 
-For Ollama, install it from [ollama.com](https://ollama.com) and run `ollama pull qwen3.5:4b`.
-Small local models translate noticeably worse than large online ones.
+- **Your key** stays in `.env`, which git ignores. It is only sent to the provider it belongs to.
+- **Gemini's free tier** allows only a few requests a day for each model (20 when this was written). A
+  full film needs about 10. If the limit is reached, continue the next day or with another model.
+- **Ollama:** install it from [ollama.com](https://ollama.com) and run `ollama pull qwen3.5:4b`. Small
+  local models translate noticeably worse than large online ones.
+- **Correct instead of translate:** choose the film's own language, for example `--lang cs --translate cs`.
+  The model then fixes misheard words and writes `film.corrected.cs.srt`; the original is kept. It only
+  sees the text, not the sound, so a correction can read well and still be wrong.
 
-`--about "Two boys go snowboarding. Names: ..."` tells the model what the film is about.
-Your key stays in `.env`, which git ignores. It is only sent to the provider it belongs to.
+### What to expect
 
-## Tests
+Clear speech comes out well. Mumbled or noisy dialogue does not: expect wrong words and sentences
+split in odd places. Read through the result before you rely on it.
+
+[Whisper](https://github.com/openai/whisper) sometimes invents text over music or silence. Obvious cases
+are removed, doubtful lines are kept, and both are listed at the end so that you can check them.
+
+No GPU is needed. On a 2019 Intel MacBook Pro, 10 minutes of film took about 2 minutes.
+
+### Tests
 
 ```sh
 .venv/bin/pytest
@@ -97,6 +122,6 @@ Your key stays in `.env`, which git ignores. It is only sent to the provider it 
 
 They need FFmpeg, but no speech model, API key or internet.
 
-## Licence
+</details>
 
-MIT, see [LICENSE](LICENSE).
+MIT licence, see [LICENSE](LICENSE).

@@ -4,6 +4,7 @@ The rest of the program only knows the `Engine` interface, so whisper.cpp can be
 added later as another class with the same method.
 """
 
+import wave
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -40,7 +41,7 @@ class FasterWhisperEngine:
 
     def transcribe(self, wav: Path, language: str | None, vad: bool) -> Transcription:
         segments, info = self._model.transcribe(
-            str(wav),
+            read_wav(wav),
             language=language,
             vad_filter=vad,
             condition_on_previous_text=False,  # True can cause repetition loops
@@ -52,6 +53,19 @@ class FasterWhisperEngine:
             duration=info.duration,
             segments=(_convert(s) for s in segments),
         )
+
+
+def read_wav(path: Path):
+    """Read our own 16 kHz mono WAV as numbers from -1 to 1.
+
+    Given a file name, faster-whisper would read it with PyAV, and version 1.2.1 fails
+    with the newest PyAV.
+    """
+    import numpy as np
+
+    with wave.open(str(path)) as file:
+        samples = np.frombuffer(file.readframes(file.getnframes()), dtype="<i2")
+    return samples.astype(np.float32) / 32768
 
 
 def _convert(segment) -> Segment:

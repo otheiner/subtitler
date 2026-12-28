@@ -3,8 +3,8 @@ import random
 import pytest
 from helpers import seg
 
-from localsubs.formatting import GAP, MAX_DURATION, MAX_LINE, make_cues
-from localsubs.models import Segment, Word
+from subtitler.formatting import GAP, MAX_DURATION, MAX_LINE, make_cues
+from subtitler.models import Segment, Word
 
 LONG = (
     "Když jsem byl malý, chodili jsme s dědou každou neděli k řece, a on mi vždycky "

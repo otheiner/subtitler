@@ -6,6 +6,7 @@ Ollama, Gemini, OpenAI, OpenRouter and many others accept the same request forma
 
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -49,6 +50,7 @@ PRESETS = {
         "https://generativelanguage.googleapis.com/v1beta/openai",
         model="gemini-helium",
         key_name="GEMINI_API_KEY",
+        batch_size=150,  # the free tier allows few requests a day (20 in December 2026)
         extra={"reasoning_effort": "low"},
     ),
     "openai": Provider("openai", "https://api.openai.com/v1", key_name="OPENAI_API_KEY"),
@@ -119,7 +121,7 @@ def ask(provider: Provider, system: str, user: str, attempts: int = 5) -> str:
         "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
         **provider.extra,
     }
-    headers = {"Content-Type": "application/json", "User-Agent": "localsubs"}
+    headers = {"Content-Type": "application/json", "User-Agent": "subtitler"}
     if provider.key:
         headers["Authorization"] = f"Bearer {provider.key}"
     request = urllib.request.Request(
@@ -131,8 +133,13 @@ def ask(provider: Provider, system: str, user: str, attempts: int = 5) -> str:
             with _opener.open(request, timeout=600) as response:
                 return json.load(response)["choices"][0]["message"].get("content") or ""
         except urllib.error.HTTPError as error:
-            detail = error.read().decode(errors="replace")[:400]
-            problem = f"{error.code} {' '.join(detail.split())}"
+            detail = " ".join(error.read().decode(errors="replace").split())
+            if error.code == 429 and re.search(r"per ?day", detail, re.IGNORECASE):
+                raise UserError(
+                    f"The daily limit of {provider.name} for {provider.model} is used up. Finished work is "
+                    "kept: try again tomorrow, or choose another translation model now."
+                ) from None
+            problem = f"{error.code} {detail[:400]}"
             busy = error.code == 429 or error.code >= 500
             retry_after = error.headers.get("Retry-After", "")
             if retry_after.isdigit():

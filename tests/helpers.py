@@ -1,4 +1,4 @@
-from localsubs.models import Segment, Word
+from subtitler.models import Segment, Word
 
 
 def seg(text, start=0.0, per_word=0.4, **extra):

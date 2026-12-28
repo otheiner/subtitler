@@ -1,7 +1,7 @@
 import pytest
 from helpers import seg
 
-from localsubs.cleanup import clean, find_loops
+from subtitler.cleanup import clean, find_loops
 
 
 @pytest.mark.parametrize(
