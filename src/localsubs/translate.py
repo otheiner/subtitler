@@ -39,7 +39,6 @@ Rules:
 - Each input line is NUMBER| TEXT. Answer with exactly one line NUMBER| TRANSLATION for each.
 - Keep the numbers. Never merge, split, skip or add lines, even if a sentence continues on the next line.
 - Write natural, short spoken {target}. Keep the tone, including slang and swearing.
-- If you had to guess the meaning, put [?] at the end of that line.
 - Translate every line, even a fragment or one with mistakes. Never copy the {source} text.
 - Write nothing else: no notes and no explanations."""
 
@@ -128,13 +127,9 @@ def _question(texts: list[str], done: dict[int, str], missing: list[int]) -> str
 def _translated(cue: Cue, text: str | None) -> Cue:
     if text is None:
         return replace(cue, notes=["not translated"])
-    notes = []
-    if "[?]" in text:
-        notes.append("translator was unsure")
-        text = text.replace("[?]", "").strip() or "..."
-    new = replace(cue, text=wrap_text(text), notes=notes)
+    new = replace(cue, text=wrap_text(text), notes=[])
     if reading_speed(new) > MAX_CPS:
-        notes.append("too fast to read")
+        new.notes.append("too fast to read")
     return new
 
 

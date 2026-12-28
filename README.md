@@ -7,8 +7,6 @@ Your films and their audio are never uploaded. The internet is only used to down
 model, once, and for translation **if you choose an online service**: the dialogue text is then
 sent to that service.
 
-**Status:** early version. Planned next: an editor for correcting lines beside the video.
-
 ## Install
 
 You need [FFmpeg](https://ffmpeg.org) (on a Mac: `brew install ffmpeg`) and Python 3.10 or newer.

@@ -104,10 +104,10 @@ def test_useless_model_is_an_error(monkeypatch, tmp_path):
         translate(cues(2), "cs", "en", small(), tmp_path / "p")
 
 
-def test_unsure_and_long_lines(monkeypatch, tmp_path):
-    monkeypatch.setattr(module, "ask", lambda *a: "1| Maybe. [?]\n2| " + "word " * 30)
+def test_long_line_is_wrapped_and_flagged(monkeypatch, tmp_path):
+    monkeypatch.setattr(module, "ask", lambda *a: "1| Maybe.\n2| " + "word " * 30)
     first, second = translate(cues(2), "cs", "en", small(), tmp_path / "p")
-    assert first.text == "Maybe." and first.notes == ["translator was unsure"]
+    assert first.text == "Maybe." and first.notes == []
     assert second.text.count("\n") == 1 and "too fast to read" in second.notes
 
 
