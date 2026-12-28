@@ -104,6 +104,19 @@ Copy `.env.example` to `.env` and choose who translates. You can also choose on 
   The model then fixes misheard words and writes `film.corrected.cs.srt`; the original is kept. It only
   sees the text, not the sound, so a correction can read well and still be wrong.
 
+### Where models are stored and how to delete them
+
+Models are kept outside the project folder, so deleting the project does not remove them. A deleted
+speech model is downloaded again the next time you use it.
+
+| Models | Folder | List | Delete |
+|---|---|---|---|
+| Speech recognition (Whisper) | `~/.cache/huggingface/hub` | `.venv/bin/hf cache ls` | `.venv/bin/hf cache rm model/...`, with the name from the list |
+| Translation (Ollama) | `~/.ollama/models` | `ollama list` | `ollama rm qwen3.5:4b` |
+
+Use these commands instead of deleting the folders: other programs may keep their models there too.
+Online translation services store no model on your computer.
+
 ### What to expect
 
 Clear speech comes out well. Mumbled or noisy dialogue does not: expect wrong words and sentences
