@@ -2,6 +2,7 @@
 
 import array
 import shutil
+import signal
 import subprocess
 import wave
 
@@ -85,6 +86,24 @@ def test_stop_and_continue(video):
     text = (video.parent / "Můj film.cs.srt").read_text(encoding="utf-8")
     assert "První věta." in text and "Druhá věta." in text
     assert "00:00:05,800 --> 00:00:07,100\nTřetí věta." in text
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnraisableExceptionWarning")
+def test_stop_is_not_lost_while_an_object_is_deleted(video):
+    class StopsWhenDeleted:
+        def __del__(self):
+            signal.raise_signal(signal.SIGINT)  # Python ignores the exception from this
+
+    class Engine(FakeEngine):
+        def transcribe(self, *args, **options):
+            StopsWhenDeleted()
+            return super().transcribe(*args, **options)
+
+    before = signal.getsignal(signal.SIGINT)
+    try:
+        assert start(Engine([seg("Jedna."), seg("Dva.", 3)]), video, "--lang", "cs") == 130
+    finally:
+        signal.signal(signal.SIGINT, before)
 
 
 def test_other_settings_start_from_the_beginning(video):

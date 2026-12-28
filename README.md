@@ -38,7 +38,6 @@ FFmpeg and Python can be installed like this:
 
 - **Mac:** if the start file is blocked, allow it in System Settings → Privacy & Security.
 - **Intel Mac:** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
-- **Windows:** the start file has not been tested yet.
 
 To install by hand, in the project folder:
 

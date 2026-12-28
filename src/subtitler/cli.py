@@ -83,12 +83,7 @@ def main(argv: list[str] | None = None, make_engine: Callable[[str], Engine] = F
         return serve()
 
     args = parse_args(argv)
-    if os.environ.get(FOR_WEB_PAGE):
-        # Make "Stop" work even if the page was started in a way that ignores Ctrl+C.
-        # SIGHUP: the terminal window was closed. SIGBREAK: "Stop" on Windows.
-        for name in ("SIGINT", "SIGHUP", "SIGBREAK"):
-            if hasattr(signal, name):
-                signal.signal(getattr(signal, name), signal.default_int_handler)
+    listen_for_stop()
     try:
         run(args, make_engine)
     except (UserError, OSError, ValueError, RuntimeError) as error:
@@ -98,6 +93,32 @@ def main(argv: list[str] | None = None, make_engine: Callable[[str], Engine] = F
         say("\nStopped. Finished work is kept: the same command continues where it ended.")
         return 130
     return 0
+
+
+_stop_requested = False
+
+
+def listen_for_stop() -> None:
+    """Stop on Ctrl+C, and on the signals that the web page sends.
+
+    Python normally only raises KeyboardInterrupt, and that gets lost if it happens while
+    an object is being deleted. So we also remember it, and ProgressBar.update() checks.
+    """
+    global _stop_requested
+    _stop_requested = False
+
+    def stop(*_) -> None:
+        global _stop_requested
+        _stop_requested = True
+        raise KeyboardInterrupt
+
+    names = ["SIGINT"]
+    if os.environ.get(FOR_WEB_PAGE):
+        # SIGHUP: the terminal window was closed. SIGBREAK: "Stop" on Windows.
+        names += ["SIGHUP", "SIGBREAK"]
+    for name in names:
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), stop)
 
 
 def run(args: argparse.Namespace, make_engine: Callable[[str], Engine]) -> None:
@@ -282,6 +303,8 @@ class ProgressBar:
         )
 
     def update(self, position: float) -> None:
+        if _stop_requested:
+            raise KeyboardInterrupt
         done = min(position / self.duration, 1.0)
         elapsed = time.monotonic() - self.began
         left = f"about {_duration(elapsed / done - elapsed)} left" if done > 0.01 else ""
