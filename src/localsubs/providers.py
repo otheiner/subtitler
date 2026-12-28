@@ -6,11 +6,14 @@ Ollama, Gemini, OpenAI, OpenRouter and many others accept the same request forma
 
 import json
 import os
+import sys
 import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from pathlib import Path
+
+from tqdm import tqdm
 
 from .errors import UserError
 
@@ -140,5 +143,8 @@ def ask(provider: Provider, system: str, user: str, attempts: int = 5) -> str:
             problem = problem.replace(provider.key, "[key]")
         if not busy or attempt == attempts:
             break
+        # Without this message, a long wait looks like a freeze.
+        message = f"{provider.name} is busy or not reachable. Trying again in {wait} seconds..."
+        tqdm.write(message, file=sys.stderr)  # print() would break the progress bar
         time.sleep(wait)
     raise UserError(f"{provider.name} did not answer properly: {problem}")

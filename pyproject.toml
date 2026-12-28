@@ -10,7 +10,10 @@ readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
 requires-python = ">=3.10"
-dependencies = ["faster-whisper>=1.2,<2"]
+dependencies = [
+    "faster-whisper>=1.2,<2",
+    "tqdm",  # progress bar; faster-whisper needs it anyway
+]
 
 [project.optional-dependencies]
 dev = ["pytest"]

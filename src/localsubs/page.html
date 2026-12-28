@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>localsubs</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: light-dark(#f4f5f7, #16181c);
+    --panel: light-dark(#ffffff, #1f2228);
+    --text: light-dark(#1c2026, #e6e8ec);
+    --muted: light-dark(#5b6470, #a0a8b4);
+    --line: light-dark(#cfd4db, #3b414b);
+    --accent: light-dark(#1f5fbf, #7fb0ff);
+    --on-accent: light-dark(#ffffff, #10141b);
+    --bad: light-dark(#b3261e, #ff9a92);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 2rem 1rem 4rem; }
+  h1 { margin: 0; font-size: 1.5rem; }
+  h2 { margin: 0; font-size: 1.1rem; }
+  p { margin: 0; }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .bad { color: var(--bad); }
+  section, details { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+  section, .fields { display: grid; gap: 1rem; }
+  .fields { margin-top: 1rem; }
+  .pair { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); align-items: start; }
+  label { display: grid; gap: .25rem; font-weight: 600; }
+  label .muted { font-weight: 400; }
+  label.check { grid-template-columns: auto 1fr; gap: 0 .6rem; font-weight: 400; align-items: start; }
+  label.check input { margin-top: .3rem; width: 1rem; height: 1rem; }
+  input:not([type=checkbox]), select, textarea, button {
+    font: inherit; font-weight: 400; color: inherit; background: var(--panel); border: 1px solid var(--line);
+    border-radius: 6px; padding: .5rem .65rem; min-width: 0; width: 100%;
+  }
+  button { width: auto; flex-shrink: 0; cursor: pointer; white-space: nowrap; }
+  button.main { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 600; padding: .6rem 1.4rem; }
+  button:disabled { opacity: .5; cursor: default; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  summary { cursor: pointer; font-weight: 600; }
+  .row { display: flex; gap: .5rem; align-items: center; }
+  .actions { margin-top: 1rem; flex-wrap: wrap; }
+  progress { width: 100%; accent-color: var(--accent); }
+  pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font: .85rem/1.5 ui-monospace, monospace; max-height: 24rem; overflow: auto; }
+  a { color: var(--accent); overflow-wrap: anywhere; }
+  dialog { width: min(38rem, calc(100vw - 2rem)); background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 1rem; }
+  dialog::backdrop { background: rgb(0 0 0 / .5); }
+  #entries { display: grid; margin: .75rem 0; height: 50vh; overflow: auto; align-content: start; border: 1px solid var(--line); border-radius: 6px; }
+  #entries button { border: 0; border-radius: 0; text-align: left; white-space: normal; overflow-wrap: anywhere; width: 100%; }
+  #entries button:hover { background: var(--bg); }
+  #entries p { padding: .65rem; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Create subtitles</h1>
+  <p class="muted">For your own video files, on this computer. Films and their audio are never uploaded.</p>
+
+  <form id="form">
+    <section>
+      <label>Video, or an .srt file to translate
+        <span class="row">
+          <input name="video" required placeholder="/path/to/film.mp4" autocomplete="off" spellcheck="false">
+          <button type="button" id="browse">Browse…</button>
+        </span>
+      </label>
+      <div class="pair">
+        <label>Language spoken in the film
+          <select name="lang" required><option value="">Choose…</option><option value="auto">Detect (can be wrong)</option></select>
+        </label>
+        <label class="speech">Speech model
+          <select name="model"></select>
+          <span class="muted" id="model-note"></span>
+        </label>
+      </div>
+    </section>
+
+    <section>
+      <label>Translate to
+        <select name="translate"><option value="">No translation</option></select>
+      </label>
+      <div class="fields" id="translation" style="margin: 0" hidden>
+        <div class="pair">
+          <label>Translate with <select name="provider"></select></label>
+          <label>Translation model <input name="translate_model" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <p class="muted" id="provider-note"></p>
+        <label>About the film (optional)
+          <textarea name="about" rows="2" placeholder="What happens, and the names of the characters"></textarea>
+          <span class="muted">Helps with names and tone.</span>
+        </label>
+      </div>
+    </section>
+
+    <details>
+      <summary>More settings</summary>
+      <div class="fields">
+        <label>Save as
+          <input name="output" placeholder="Next to the video, for example film.cs.srt" autocomplete="off" spellcheck="false">
+        </label>
+        <label class="speech">Audio track <input name="audio_track" type="number" min="1" value="1"></label>
+        <label class="check speech"><input type="checkbox" name="no_vad">
+          <span>Also transcribe parts where no speech was found<br><span class="muted">Can recover quiet lines, but gives more invented text.</span></span></label>
+        <label class="check"><input type="checkbox" name="force"><span>Replace existing subtitle files</span></label>
+        <label class="check speech"><input type="checkbox" name="restart"><span>Start from the beginning, ignoring saved progress</span></label>
+      </div>
+    </details>
+
+    <div class="row actions">
+      <button class="main" id="start">Create subtitles</button>
+      <button type="button" id="stop" hidden>Stop</button>
+      <p class="bad" id="error" role="alert"></p>
+    </div>
+  </form>
+
+  <section id="job" hidden>
+    <h2 id="step" role="status"></h2>
+    <progress id="bar" max="1"></progress>
+    <div id="saved"></div>
+    <pre id="log" tabindex="0" aria-label="Details"></pre>
+  </section>
+</main>
+
+<dialog id="picker" aria-labelledby="folder">
+  <p class="muted" id="folder" style="overflow-wrap: anywhere"></p>
+  <div id="entries"></div>
+  <button type="button" id="close">Cancel</button>
+</dialog>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const form = $("form"), field = form.elements;
+const REMEMBER = ["lang", "model", "translate", "provider"];
+const MODEL_NOTES = {
+  "large-v3-turbo": "Recommended. 1.5 GB download the first time.",
+  "large-v3": "Most thorough, but slow without a strong graphics card. 3 GB download.",
+};
+let options, timer;
+
+async function api(path, data) {
+  const response = await fetch("/api/" + path, data && {
+    method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(data),
+  });
+  const answer = await response.json();
+  if (!response.ok) throw new Error(answer.error);
+  return answer;
+}
+
+function element(tag, text, properties = {}) {
+  return Object.assign(document.createElement(tag), {textContent: text}, properties);
+}
+
+const isSrt = () => /\.srt["']?\s*$/i.test(field.video.value);
+
+function update() {
+  const translating = field.translate.value !== "";
+  $("translation").hidden = !translating;
+  for (const part of document.querySelectorAll(".speech")) part.hidden = isSrt();
+  field.lang.options[1].disabled = isSrt();
+  $("start").textContent = isSrt() ? "Translate subtitles" : "Create subtitles";
+  $("model-note").textContent = MODEL_NOTES[field.model.value] || "Smaller download, less accurate.";
+
+  const provider = options.providers.find((p) => p.name === field.provider.value);
+  if (!provider) return;
+  const fromEnv = provider.name === options.provider && options.translate_model;
+  field.translate_model.placeholder = fromEnv || provider.model || "Name of the model";
+  const cloud = /cloud$/.test(field.translate_model.value.trim() || field.translate_model.placeholder);
+  let note = provider.name === "ollama" && !cloud
+    ? "Runs on this computer: nothing is sent online. Ollama must be running."
+    : `The dialogue text will be sent to ${provider.name === "custom" ? "the service set in .env" : provider.name}.`;
+  if (provider.name === "gemini") note += " On the free tier, Google may use it to improve its products.";
+  const missing = provider.key_name && !provider.has_key && provider.name !== "custom";
+  if (missing) note += ` No key found: add ${provider.key_name} to ${options.env_file}, then reload this page.`;
+  $("provider-note").textContent = note;
+  $("provider-note").classList.toggle("bad", Boolean(missing));
+}
+
+function show(job) {
+  const running = job.state === "running";
+  $("job").hidden = job.state === "none";
+  $("start").disabled = running;
+  $("stop").hidden = !running;
+  if (job.state === "none") return;
+  $("step").textContent = {
+    done: "Finished", failed: "Something went wrong",
+    stopped: "Stopped. Start again with the same settings to continue.",
+  }[job.state] || job.step;
+  $("step").classList.toggle("bad", job.state === "failed");
+  $("bar").hidden = !running;
+  if (job.progress === null) $("bar").removeAttribute("value"); else $("bar").value = job.progress;
+
+  const links = job.saved.map((path, number) => {
+    const line = element("p", "Saved: ");
+    line.append(element("a", path, {href: "/api/download?number=" + number, title: "Download a copy"}));
+    return line;
+  });
+  if ($("saved").childElementCount !== links.length) $("saved").replaceChildren(...links);
+  if ($("log").textContent !== job.log) {
+    $("log").textContent = job.log;
+    $("log").scrollTop = $("log").scrollHeight;
+  }
+}
+
+async function poll() {
+  clearTimeout(timer);
+  try {
+    const job = await api("status");
+    show(job);
+    if (job.state === "running") timer = setTimeout(poll, 1000);
+  } catch {
+    $("step").textContent = "No connection. Is localsubs still running in the terminal?";
+    timer = setTimeout(poll, 3000);
+  }
+}
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  $("error").textContent = "";
+  const data = {};
+  for (const input of field) {
+    if (!input.name) continue;
+    // Settings that are hidden don't apply.
+    data[input.name] = input.closest("[hidden]") ? "" : input.type === "checkbox" ? input.checked : input.value;
+  }
+  if (isSrt() && !data.translate) {
+    $("error").textContent = "Choose a language to translate the subtitles to.";
+    return;
+  }
+  $("start").disabled = true;
+  try {
+    await api("start", data);
+    $("saved").replaceChildren();
+    for (const name of REMEMBER) localStorage.setItem(name, field[name].value);
+  } catch (error) {
+    $("error").textContent = error.message;
+  }
+  await poll();
+  $("start").disabled = !$("stop").hidden;
+});
+
+$("stop").addEventListener("click", () => api("stop", {}).then(show).catch(() => {}));
+
+async function openFolder(path) {
+  let data;
+  try {
+    data = await api("files?folder=" + encodeURIComponent(path));
+  } catch (error) {
+    $("folder").textContent = "This folder can't be opened: " + error.message;
+    return;
+  }
+  $("folder").textContent = data.folder;
+  const entry = (text, action) => {
+    const button = element("button", text, {type: "button"});
+    button.addEventListener("click", action);
+    return button;
+  };
+  const list = data.folders.map((f) => entry("📁 " + f.name, () => openFolder(f.path)));
+  if (data.parent !== data.folder) list.unshift(entry("⬆ Folder above", () => openFolder(data.parent)));
+  list.push(...data.files.map((f) => entry("🎬 " + f.name, () => {
+    field.video.value = f.path;
+    $("picker").close();
+    update();
+  })));
+  if (!data.files.length) list.push(element("p", "No videos or subtitles in this folder.", {className: "muted"}));
+  $("entries").replaceChildren(...list);
+  $("entries").scrollTop = 0;
+}
+
+$("browse").addEventListener("click", () => { $("picker").showModal(); openFolder(field.video.value); });
+$("close").addEventListener("click", () => $("picker").close());
+
+(async () => {
+  options = await api("options");
+  for (const [code, name] of options.languages) {
+    field.lang.add(new Option(name, code));
+    field.translate.add(new Option(name, code));
+  }
+  for (const name of options.models) field.model.add(new Option(name));
+  for (const {name} of options.providers) field.provider.add(new Option(name));
+  field.provider.value = options.provider;
+  for (const name of REMEMBER) {
+    const value = localStorage.getItem(name);
+    if ([...field[name].options].some((o) => o.value === value)) field[name].value = value;
+  }
+  form.addEventListener("input", update);
+  update();
+  poll();
+})();
+</script>
+</body>
+</html>

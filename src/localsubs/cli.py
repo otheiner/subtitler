@@ -1,11 +1,16 @@
 """The command line: localsubs film.mp4 --lang cs --translate en"""
 
 import argparse
+import json
+import os
+import signal
 import sys
 import tempfile
 import time
 from collections.abc import Callable
 from pathlib import Path
+
+from tqdm import tqdm
 
 from .audio import extract_audio
 from .cleanup import Removed, clean
@@ -19,9 +24,14 @@ from .srt import read_srt, timestamp, write_srt
 from .translate import translate
 
 
+# Set by the web page, which runs this program and reads its output.
+FOR_WEB_PAGE = "LOCALSUBS_FOR_WEB_PAGE"
+
+
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="localsubs", description="Create subtitles for your own video files, offline."
+        prog="localsubs", description="Create subtitles for your own video files, offline. "
+        "Without any arguments, a local web page opens."
     )
     parser.add_argument("video", type=Path, help="the video file, or an .srt file to translate")
     parser.add_argument(
@@ -63,7 +73,17 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None, make_engine: Callable[[str], Engine] = FasterWhisperEngine) -> int:
+    if argv is None:
+        argv = sys.argv[1:]
+    if not argv:
+        from .web import serve
+
+        return serve()
+
     args = parse_args(argv)
+    if os.environ.get(FOR_WEB_PAGE):
+        # Make "Stop" work even if the page was started in a way that ignores Ctrl+C.
+        signal.signal(signal.SIGINT, signal.default_int_handler)
     try:
         run(args, make_engine)
     except (UserError, OSError, ValueError, RuntimeError) as error:
@@ -107,7 +127,7 @@ def run(args: argparse.Namespace, make_engine: Callable[[str], Engine]) -> None:
     write_srt(cues, output)
     checkpoint_for(args).delete()
     report(cues, removed)
-    say(f"\nSaved {len(cues)} subtitles: {output}")
+    say_saved(cues, output)
 
     if provider and cues:
         try:
@@ -122,16 +142,16 @@ def translate_cues(args: argparse.Namespace, provider: Provider, cues: list[Cue]
     where = "the dialogue text is sent to this online service" if provider.online else "on this computer"
     say(f"\nTranslating with {provider.name}, {provider.model} ({where})...")
     saved = output.with_name(f"{output.name}.partial.json")
-    show = ProgressLine(1.0, "Translating")
-    translated = translate(
-        cues, source, args.translate.lower(), provider, saved, args.about,
-        progress=lambda done, total: show.update(done / total),
-    )  # fmt: skip
-    show.finish("Translated")
+    with ProgressBar(1.0, "Translating") as show:
+        translated = translate(
+            cues, source, args.translate.lower(), provider, saved, args.about,
+            progress=lambda done, total: show.update(done / total),
+        )  # fmt: skip
+        show.finish("Translated")
     write_srt(translated, output)
     saved.unlink(missing_ok=True)
     report(translated, [])
-    say(f"\nSaved {len(translated)} subtitles: {output}")
+    say_saved(translated, output)
 
 
 def translation_path(args: argparse.Namespace) -> Path:
@@ -155,7 +175,8 @@ def check_output(path: Path, force: bool) -> None:
     if not path.parent.is_dir():
         raise UserError(f"Folder not found: {path.parent}")
     if path.exists() and not force:
-        raise UserError(f"{path} already exists. Use --force to replace it.")
+        how = "Tick “Replace existing subtitle files”" if os.environ.get(FOR_WEB_PAGE) else "Use --force"
+        raise UserError(f"{path} already exists. {how} to replace it.")
 
 
 def checkpoint_for(args: argparse.Namespace) -> Checkpoint:
@@ -198,11 +219,11 @@ def transcribe(
             check_output(output_path(args, result.language), args.force)
 
         checkpoint.start(result.language)
-        show = ProgressLine(result.duration)
-        for segment in result.segments:
-            show.update(segment.end)
-            checkpoint.add(shift(segment, offset))
-        show.finish()
+        with ProgressBar(result.duration) as show:
+            for segment in result.segments:
+                show.update(segment.end)
+                checkpoint.add(shift(segment, offset))
+            show.finish()
     return checkpoint.segments, result.language
 
 
@@ -216,24 +237,43 @@ def shift(segment: Segment, seconds: float) -> Segment:
     return segment
 
 
-class ProgressLine:
+class ProgressBar:
+    """Whisper gives each sentence its time in the film, so that time shows how far it is.
+
+    It works through about half a minute of sound at once, so the bar moves in steps.
+    """
+
     def __init__(self, duration: float, label: str = "Transcribing"):
         self.label = label
         self.duration = max(duration, 0.001)
         self.began = time.monotonic()
-        self.live = sys.stderr.isatty()
+        self.bar = tqdm(
+            total=100,
+            desc=label,
+            bar_format="{desc}: {percentage:3.0f}%|{bar}| {elapsed} passed{postfix}",
+            disable=None,  # no bar when the output goes to a file or to the web page
+            leave=False,
+        )
 
     def update(self, position: float) -> None:
-        if not self.live:
-            return
         done = min(position / self.duration, 1.0)
         elapsed = time.monotonic() - self.began
-        left = f", about {_duration(elapsed / done - elapsed)} left" if done > 0.01 else ""
-        print(f"\r\033[K{self.label}: {done:.0%}{left}", end="", file=sys.stderr, flush=True)
+        left = f"about {_duration(elapsed / done - elapsed)} left" if done > 0.01 else ""
+        tell_web_page(progress=done, step=f"{self.label}: {done:.0%}" + (left and f", {left}"))
+        if not self.bar.disable:
+            self.bar.set_postfix_str(left, refresh=False)
+            self.bar.n = 100 * done
+            self.bar.refresh()
+
+    def __enter__(self) -> "ProgressBar":
+        return self
+
+    def __exit__(self, *error) -> None:
+        self.bar.close()  # also after Ctrl+C
 
     def finish(self, label: str = "Transcribed") -> None:
-        start = "\r\033[K" if self.live else ""
-        say(f"{start}{label} in {_duration(time.monotonic() - self.began)}.")
+        self.bar.close()
+        say(f"{label} in {_duration(time.monotonic() - self.began)}.")
 
 
 def _duration(seconds: float) -> str:
@@ -259,6 +299,17 @@ def report(cues: list[Cue], removed: list[Removed]) -> None:
 
 def say(message: str) -> None:
     print(message, file=sys.stderr, flush=True)
+
+
+def say_saved(cues: list[Cue], path: Path) -> None:
+    say(f"\nSaved {len(cues)} subtitles: {path}")
+    tell_web_page(saved=str(path.resolve()))
+
+
+def tell_web_page(**data) -> None:
+    """Lines starting with @ are for the web page and are not shown to people."""
+    if os.environ.get(FOR_WEB_PAGE):
+        say("@" + json.dumps(data))
 
 
 if __name__ == "__main__":

@@ -26,6 +26,10 @@ LANGUAGES = {
     "es": "Spanish", "it": "Italian", "pl": "Polish", "pt": "Portuguese", "nl": "Dutch",
     "uk": "Ukrainian", "ru": "Russian", "hu": "Hungarian", "sv": "Swedish", "da": "Danish",
     "no": "Norwegian", "fi": "Finnish", "ja": "Japanese", "ko": "Korean", "zh": "Chinese",
+    "ar": "Arabic", "bg": "Bulgarian", "ca": "Catalan", "hr": "Croatian", "et": "Estonian",
+    "el": "Greek", "he": "Hebrew", "hi": "Hindi", "id": "Indonesian", "is": "Icelandic",
+    "lv": "Latvian", "lt": "Lithuanian", "fa": "Persian", "ro": "Romanian", "sr": "Serbian",
+    "sl": "Slovenian", "th": "Thai", "tr": "Turkish", "vi": "Vietnamese",
 }  # fmt: skip
 
 SYSTEM = """You translate film subtitles from {source} to {target}.

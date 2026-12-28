@@ -144,7 +144,7 @@ def test_ollama_cloud_models_count_as_online():
     assert Provider("ollama", "", "big:120b-cloud").online
 
 
-def test_busy_service_is_retried_and_key_is_hidden(monkeypatch):
+def test_busy_service_is_retried_and_key_is_hidden(monkeypatch, capsys):
     calls, waits = [], []
 
     def open_(request, timeout):
@@ -159,6 +159,7 @@ def test_busy_service_is_retried_and_key_is_hidden(monkeypatch):
     monkeypatch.setattr(providers.time, "sleep", waits.append)
     assert providers.ask(small(key="SECRET"), "s", "u") == "hi"
     assert waits == [7]
+    assert "again in 7 seconds" in capsys.readouterr().err
     with pytest.raises(UserError) as error:
         providers.ask(small(key="SECRET"), "s", "u")
     assert "401" in str(error.value) and "SECRET" not in str(error.value)

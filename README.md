@@ -7,7 +7,7 @@ Your films and their audio are never uploaded. The internet is only used to down
 model, once, and for translation **if you choose an online service**: the dialogue text is then
 sent to that service.
 
-**Status:** early version, command line only. Planned next: a local web page and an editor.
+**Status:** early version. Planned next: an editor for correcting lines beside the video.
 
 ## Install
 
@@ -22,7 +22,17 @@ python3 -m venv .venv
 
 On an **Intel Mac** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
 
-## Use
+## Use the web page
+
+```sh
+.venv/bin/localsubs
+```
+
+This opens a page in your browser where you choose the film and all the settings below. The page
+runs on your computer and can't be reached from other computers. Your film is read where it is,
+not copied. Keep the terminal window open while you work, and press Ctrl+C there to quit.
+
+## Use the command line
 
 ```sh
 .venv/bin/localsubs film.mp4 --lang cs
