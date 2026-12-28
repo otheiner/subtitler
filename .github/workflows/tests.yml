@@ -37,6 +37,7 @@ jobs:
           python -m pip install -e ".[dev]"
           python -m pytest
       - name: Start file, page and a real transcription
+        if: ${{ !cancelled() }}
         run: python tests/start_file_check.py
         env:
           PYTHONUTF8: "1"

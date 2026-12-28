@@ -3,6 +3,7 @@ import threading
 import time
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 import pytest
 
@@ -50,8 +51,8 @@ def test_every_setting_reaches_the_command_line():
         "provider": "gemini", "translate_model": "m", "about": "--force is a name",
     }  # fmt: skip
     args = vars(parse_args(web.build_arguments(form)))
-    assert str(args.pop("video")) == "/films/-my film.mp4"
-    assert str(args.pop("output")) == "/x/a.srt"
+    assert args.pop("video") == Path("/films/-my film.mp4")
+    assert args.pop("output") == Path("/x/a.srt")
     assert args == {
         "lang": "cs", "model": "small", "audio_track": 2, "no_vad": True, "force": True,
         "restart": True, "translate": "en", "provider": "gemini", "translate_model": "m",
