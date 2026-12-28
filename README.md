@@ -6,7 +6,7 @@ Create subtitles for your own video files, on your own computer, with optional t
 
 ## Start
 
-1. Install [Python](https://www.python.org/downloads/) 3.10 or newer and [FFmpeg](https://ffmpeg.org/download.html).
+1. Install [Python](https://www.python.org/downloads/) 3.10 to 3.14 (3.15 does not work yet) and [FFmpeg](https://ffmpeg.org/download.html).
 2. Download this project (**Code → Download ZIP**) and unpack it.
 3. Open the file for your system. The first start takes a few minutes.
 

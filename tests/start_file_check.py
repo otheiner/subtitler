@@ -29,9 +29,11 @@ def call(path, data=None):
         return json.load(response)
 
 
-def wait_until(ready, seconds, what):
+def wait_until(ready, seconds, what, page=None):
     end = time.monotonic() + seconds
     while time.monotonic() < end:
+        if page and page.poll() is not None:
+            break  # the start file gave up
         try:
             if result := ready():
                 return result
@@ -63,7 +65,7 @@ def main():
 
     page = subprocess.Popen(START, cwd=folder, stdin=subprocess.DEVNULL, env={**os.environ, "BROWSER": "true"})
     try:
-        wait_until(lambda: call("status")["app"] == "subtitler", 600, "the page")
+        wait_until(lambda: call("status")["app"] == "subtitler", 400, "the page", page)
         print("The page is open.")
 
         call("start", {"video": str(short), "lang": "cs", "model": "tiny"})

@@ -9,7 +9,7 @@ description = "Create subtitles for your own video files, offline."
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.10"
+requires-python = ">=3.10,<3.15"  # onnxruntime does not support 3.15 yet
 dependencies = [
     "faster-whisper>=1.2,<2",
     "tqdm",  # progress bar; faster-whisper needs it anyway

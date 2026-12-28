@@ -13,8 +13,16 @@ fail() {
 
 if ! .venv/bin/python -c "import subtitler" 2>/dev/null; then
   echo "Setting up Subtitler. This is only needed once and takes a few minutes..."
-  python3 -m venv .venv && .venv/bin/python -m pip install --quiet -e . ||
-    fail "Setup failed. See the installation steps in README.md."
+  # Not simply the newest: 3.15 is not supported yet, and 3.14 not on Intel Macs.
+  python=python3
+  for version in 3.13 3.12 3.11 3.10 3.14; do
+    if "python$version" -c "import ensurepip" 2>/dev/null; then
+      python="python$version"
+      break
+    fi
+  done
+  "$python" -m venv --clear .venv && .venv/bin/python -m pip install --quiet -e . ||
+    fail "Setup failed. You need Python 3.10 to 3.14. See the installation steps in README.md."
 fi
 command -v ffmpeg >/dev/null || echo "FFmpeg is missing. See the installation steps in README.md."
 
