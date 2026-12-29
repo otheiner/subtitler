@@ -1,3 +1,5 @@
+> _This codebase is a vibe coding experiment of turning a simple idea I had into a working prototype._
+
 # Subtitler
 
 Create subtitles for your own video files, on your own computer, with optional translation.
