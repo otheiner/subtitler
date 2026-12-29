@@ -15,8 +15,6 @@ A page opens in your browser: choose a film, its language, and press **Create su
 Films and their audio never leave your computer. If you translate with an online service, the
 dialogue text is sent to it.
 
-There is also a command line tool: `subtitler film.mp4 --lang cs`.
-
 <details>
 <summary><b>More details</b>: installation, translation, command line, limits</summary>
 
