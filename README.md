@@ -1,5 +1,3 @@
-> _This is just a simple vibe coding experiment._
-
 # Subtitler
 
 Create subtitles for your own video files, on your own computer, with optional translation.
