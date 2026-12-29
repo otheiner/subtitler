@@ -38,6 +38,8 @@ FFmpeg and Python can be installed like this:
 
 - **Mac:** if the start file is blocked, allow it in System Settings → Privacy & Security.
 - **Intel Mac:** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
+  Homebrew has to build FFmpeg from source here, which takes long. A ready-made one from
+  [ffmpeg.org](https://ffmpeg.org/download.html) is quicker.
 
 To install by hand, in the project folder:
 
