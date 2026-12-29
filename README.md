@@ -8,13 +8,7 @@ Create subtitles for your own video files, on your own computer, with optional t
 
 1. Install [Python](https://www.python.org/downloads/) 3.10 to 3.14 (3.15 does not work yet) and [FFmpeg](https://ffmpeg.org/download.html).
 2. Download this project (**Code → Download ZIP**) and unpack it.
-3. Open the file for your system. The first start takes a few minutes.
-
-| System | File | How |
-|---|---|---|
-| Mac | `start-mac.command` | Double-click |
-| Windows | `start-windows.bat` | Double-click |
-| Linux | `start-linux.sh` | Right-click → Run as a Program |
+3. Double-click the launcher for your system: `start-mac`, `start-windows` or `start-linux`. The first start takes a few minutes.
 
 A page opens in your browser: choose a film, its language, and press **Create subtitles**.
 
@@ -37,6 +31,7 @@ FFmpeg and Python can be installed like this:
 | Windows | `winget install Python.Python.3.12 Gyan.FFmpeg` |
 
 - **Mac:** if the start file is blocked, allow it in System Settings → Privacy & Security.
+- **Linux:** if double-clicking opens the start file as text, right-click it and choose Run as a Program.
 - **Intel Mac:** use Python 3.10 to 3.13. One dependency (onnxruntime) has no Intel Mac builds for later versions.
   Homebrew has to build FFmpeg from source here, which takes long. A ready-made one from
   [ffmpeg.org](https://ffmpeg.org/download.html) is quicker.
@@ -137,5 +132,3 @@ No GPU is needed. On a 2019 Intel MacBook Pro, 10 minutes of film took about 2 m
 They need FFmpeg, but no speech model, API key or internet.
 
 </details>
-
-MIT licence, see [LICENSE](LICENSE).
